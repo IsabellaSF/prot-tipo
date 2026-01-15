@@ -2,6 +2,7 @@ name: tagbot_app
 description: Tagbot prototype Flutter app scaffold
 publish_to: 'none'
 version: 0.1.0
+
 environment:
   sdk: '>=2.17.0 <3.0.0'
 
@@ -11,8 +12,8 @@ dependencies:
   cupertino_icons: ^1.0.2
   provider: ^6.0.5
   flutter_reactive_ble: ^5.0.2
-  google_fonts: ^3.0.1
-  sensors_plus: ^2.0.0
+  google_fonts: ^6.2.1  # Versão compatível com Flutter atual
+  sensors_plus: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -21,8 +22,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Correção de Assets:
+  # É importante listar a pasta exata onde estão os arquivos .png
   assets:
-    - assets/
+    - assets/images/
+
+  # Fontes (mantenha apenas se você realmente tiver esses arquivos na pasta)
   fonts:
     - family: Comic
       fonts:
@@ -32,4 +38,3 @@ flutter:
         - asset: assets/fonts/comici.ttf
           style: italic
         - asset: assets/fonts/comicz.ttf
-

@@ -1,0 +1,1 @@
+ C:\\Users\\MSU_PIN\\Desktop\\Isabella\\prototipo\\.dart_tool\\flutter_build\\8e6bea0f4f9bbb01ee9c7d4ef1995139\\dart_build_result.json: 

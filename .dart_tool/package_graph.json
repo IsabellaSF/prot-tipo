@@ -46,7 +46,7 @@
     },
     {
       "name": "sensors_plus",
-      "version": "2.0.5",
+      "version": "6.1.2",
       "dependencies": [
         "flutter",
         "flutter_web_plugins",
@@ -55,7 +55,7 @@
     },
     {
       "name": "google_fonts",
-      "version": "3.0.1",
+      "version": "6.3.3",
       "dependencies": [
         "crypto",
         "flutter",
@@ -192,7 +192,7 @@
     },
     {
       "name": "sensors_plus_platform_interface",
-      "version": "1.2.0",
+      "version": "2.0.1",
       "dependencies": [
         "flutter",
         "logging",
@@ -205,13 +205,6 @@
       "version": "0.0.0",
       "dependencies": [
         "flutter"
-      ]
-    },
-    {
-      "name": "crypto",
-      "version": "3.0.7",
-      "dependencies": [
-        "typed_data"
       ]
     },
     {
@@ -228,11 +221,19 @@
     },
     {
       "name": "http",
-      "version": "0.13.6",
+      "version": "1.6.0",
       "dependencies": [
         "async",
         "http_parser",
-        "meta"
+        "meta",
+        "web"
+      ]
+    },
+    {
+      "name": "crypto",
+      "version": "3.0.7",
+      "dependencies": [
+        "typed_data"
       ]
     },
     {
@@ -357,13 +358,6 @@
       "dependencies": []
     },
     {
-      "name": "typed_data",
-      "version": "1.4.0",
-      "dependencies": [
-        "collection"
-      ]
-    },
-    {
       "name": "path_provider_windows",
       "version": "2.3.0",
       "dependencies": [
@@ -410,6 +404,11 @@
       ]
     },
     {
+      "name": "web",
+      "version": "1.1.1",
+      "dependencies": []
+    },
+    {
       "name": "http_parser",
       "version": "4.1.2",
       "dependencies": [
@@ -417,6 +416,13 @@
         "source_span",
         "string_scanner",
         "typed_data"
+      ]
+    },
+    {
+      "name": "typed_data",
+      "version": "1.4.0",
+      "dependencies": [
+        "collection"
       ]
     },
     {

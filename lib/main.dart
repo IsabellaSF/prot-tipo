@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
-
+import 'package:tagbot_app/screens/geometry_page.dart';
+import 'package:tagbot_app/screens/joystick_page.dart';
+import 'package:tagbot_app/screens/timer_page.dart';
 import 'screens/splash_nero.dart';
 import 'screens/splash_tagbot.dart';
 import 'screens/bluetooth_connect.dart';
@@ -50,6 +52,10 @@ class TagbotApp extends StatelessWidget {
           '/menu': (context) => MenuPage(),
           '/digital': (context) => DigitalPage(),
           '/gyroscope': (context) => GyroscopePage(),
+          '/geometry': (context) => GeometryPage(),
+          '/timer': (context) => TimerPage(),
+          '/joystick': (context) => JoystickPage(),
+          '/pwm': (context) => TimerPage(),
         },
         initialRoute: '/',
       ),

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
@@ -12,22 +11,54 @@ class BluetoothProvider with ChangeNotifier {
   bool _connected = false;
   String? _deviceId;
 
+  // Lista interna de dispositivos encontrados
+  final List<DiscoveredDevice> _devices = [];
+  // Getter para a tela ler a lista
+  List<DiscoveredDevice> get devices => List.unmodifiable(_devices);
+
   bool get connected => _connected;
+  String? get currentDeviceId => _deviceId;
 
-  /// Stream of discovered devices (no service filter).
-  Stream<DiscoveredDevice> scanForDevices() =>
-      _ble.scanForDevices(withServices: []);
+  // UUIDs comuns para facilitar a conexão automática (HM-10, ESP32, etc)
+  final List<Uuid> _commonServiceUuids = [
+    Uuid.parse("0000ffe0-0000-1000-8000-00805f9b34fb"), // HM-10
+    Uuid.parse("6E400001-B5A3-F393-E0A9-E50E24DCCA9E"), // Nordic UART
+  ];
 
-  /// Connect to a device and optionally set the service/characteristic UUIDs
-  /// to write to. `serviceUuid` and `charUuid` are expected as UUID strings
-  /// like '0000xxxx-0000-1000-8000-00805f9b34fb'.
+  /// Inicia o scan e atualiza a lista automaticamente
+  void startScan() {
+    _devices.clear();
+    notifyListeners();
+
+    _scanSub?.cancel();
+    _scanSub = _ble.scanForDevices(withServices: []).listen((device) {
+      // Lógica para evitar duplicatas e atualizar a lista
+      final index = _devices.indexWhere((d) => d.id == device.id);
+      if (index >= 0) {
+        _devices[index] = device;
+      } else {
+        if (device.name.isNotEmpty) {
+          _devices.add(device);
+        }
+      }
+      // Avisa a tela que a lista mudou
+      notifyListeners();
+    }, onError: (e) {
+      if (kDebugMode) print('Erro no scan: $e');
+    });
+  }
+
+  void stopScan() {
+    _scanSub?.cancel();
+    _scanSub = null;
+  }
+
   Future<bool> connect(String deviceId,
-      {String? serviceUuid,
-      String? charUuid,
-      Duration timeout = const Duration(seconds: 10)}) async {
+      {Duration timeout = const Duration(seconds: 10)}) async {
+    stopScan(); // Para o scan ao tentar conectar
     await disconnect();
-    _deviceId = deviceId;
 
+    _deviceId = deviceId;
     final completer = Completer<bool>();
 
     _connectionSub = _ble
@@ -35,37 +66,22 @@ class BluetoothProvider with ChangeNotifier {
         .listen((update) async {
       if (update.connectionState == DeviceConnectionState.connected) {
         _connected = true;
-        if (serviceUuid != null && charUuid != null) {
-          _connectedChar = QualifiedCharacteristic(
-            serviceId: Uuid.parse(serviceUuid),
-            characteristicId: Uuid.parse(charUuid),
-            deviceId: deviceId,
-          );
-        } else {
-          // try to discover services and pick the first writable characteristic
-          try {
-            final services = await _ble.discoverServices(deviceId);
-            for (final s in services) {
-              for (final c in s.characteristics) {
-                if (c.isWritableWithResponse || c.isWritableWithoutResponse) {
-                  _connectedChar = QualifiedCharacteristic(
-                    serviceId: s.serviceId,
-                    characteristicId: c.characteristicId,
-                    deviceId: deviceId,
-                  );
-                  break;
-                }
-              }
-              if (_connectedChar != null) break;
-            }
-          } catch (e) {
-            if (kDebugMode) print('Service discovery failed: $e');
-          }
+
+        // Tenta descobrir onde escrever (Characteristic)
+        await _discoverServices(deviceId);
+
+        // Tenta melhorar a velocidade (MTU)
+        try {
+          await _ble.requestMtu(deviceId: deviceId, mtu: 250);
+        } catch (e) {
+          if (kDebugMode) print("MTU request failed: $e");
         }
+
         notifyListeners();
         if (!completer.isCompleted) completer.complete(true);
       } else if (update.connectionState == DeviceConnectionState.disconnected) {
         _connected = false;
+        _connectedChar = null;
         notifyListeners();
         if (!completer.isCompleted) completer.complete(false);
       }
@@ -78,34 +94,46 @@ class BluetoothProvider with ChangeNotifier {
     return completer.future;
   }
 
-  /// Backwards-compatible mock connect for quick development/testing.
-  Future<bool> connectMock() async {
-    await Future.delayed(Duration(seconds: 1));
-    _connected = true;
-    notifyListeners();
-    return _connected;
-  }
-
-  Future<void> sendSequence(List<String> seq) async {
-    if (!_connected) throw Exception('Not connected');
-    final payload = '<SEQ:${seq.join(',')}>'.toString();
-    await writeString(payload);
-    if (kDebugMode) print('Sent sequence payload: $payload');
+  Future<void> _discoverServices(String deviceId) async {
+    try {
+      final services = await _ble.discoverServices(deviceId);
+      for (final s in services) {
+        for (final c in s.characteristics) {
+          if (c.isWritableWithResponse || c.isWritableWithoutResponse) {
+            if (_commonServiceUuids.contains(s.serviceId)) {
+              _connectedChar = QualifiedCharacteristic(
+                serviceId: s.serviceId,
+                characteristicId: c.characteristicId,
+                deviceId: deviceId,
+              );
+              return;
+            }
+            _connectedChar ??= QualifiedCharacteristic(
+              serviceId: s.serviceId,
+              characteristicId: c.characteristicId,
+              deviceId: deviceId,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) print('Erro ao descobrir serviços: $e');
+    }
   }
 
   Future<void> sendRaw(String msg) async {
-    if (!_connected) throw Exception('Not connected');
-    await writeString(msg);
-    if (kDebugMode) print('sendRaw: $msg');
+    if (!_connected || _connectedChar == null) return;
+    try {
+      await writeString(msg);
+      if (kDebugMode) print('Enviado: $msg');
+    } catch (e) {
+      if (kDebugMode) print('Erro envio: $e');
+    }
   }
 
-  Future<void> writeString(String msg, {bool withResponse = false}) async {
-    if (_connectedChar == null)
-      throw Exception('No characteristic configured for writes');
+  Future<void> writeString(String msg) async {
     final bytes = utf8.encode(msg);
-    if (withResponse) {
-      await _ble.writeCharacteristicWithResponse(_connectedChar!, value: bytes);
-    } else {
+    if (_connectedChar != null) {
       await _ble.writeCharacteristicWithoutResponse(_connectedChar!,
           value: bytes);
     }
@@ -115,10 +143,7 @@ class BluetoothProvider with ChangeNotifier {
     _connected = false;
     _connectedChar = null;
     _deviceId = null;
-    await _scanSub?.cancel();
     await _connectionSub?.cancel();
     notifyListeners();
   }
-
-  // TODO: add helpers to discover services/characteristics and set `_connectedChar` dynamically.
 }

@@ -25,22 +25,39 @@ class _DigitalPageState extends State<DigitalPage> {
   }
 
   Future<void> _playSequence() async {
-    final bt = Provider.of<BluetoothProvider>(context, listen: false);
+    // Usa context.read para buscar o provider sem ficar "ouvindo" mudanças
+    final bt = context.read<BluetoothProvider>();
+
     if (!bt.connected) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Conecte-se ao robô primeiro')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conecte-se ao robô primeiro')));
       return;
     }
+
     setState(() => _playing = true);
+
     try {
-      await bt.sendSequence(_sequence);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Sequência enviada')));
+      // --- CORREÇÃO PRINCIPAL ---
+      // Como o provider novo não tem 'sendSequence', nós criamos a string do comando aqui.
+      // Exemplo de resultado: "<SEQ:UP,DOWN,LEFT>"
+      final String payload = '<SEQ:${_sequence.join(',')}>';
+
+      // Enviamos usando o comando genérico sendRaw
+      await bt.sendRaw(payload);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Sequência enviada')));
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Erro: ${e.toString()}')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Erro: ${e.toString()}')));
+      }
     } finally {
-      setState(() => _playing = false);
+      if (mounted) {
+        setState(() => _playing = false);
+      }
     }
   }
 
@@ -48,54 +65,56 @@ class _DigitalPageState extends State<DigitalPage> {
     return Container(
       width: 220,
       height: 220,
-      decoration:
-          BoxDecoration(color: AppColors.primaryRed, shape: BoxShape.circle),
+      decoration: const BoxDecoration(
+          color: AppColors.primaryRed, shape: BoxShape.circle),
       child: Center(
         child: Stack(
           children: [
-            // Up
+            // Cima
             Positioned(
               top: 18,
               left: 86,
               right: 86,
               child: IconButton(
-                icon:
-                    Icon(Icons.arrow_drop_up, size: 36, color: Colors.black87),
+                icon: const Icon(Icons.arrow_drop_up,
+                    size: 36, color: Colors.black87),
                 onPressed: () => _addCommand('UP'),
               ),
             ),
-            // Down
+            // Baixo
             Positioned(
               bottom: 18,
               left: 86,
               right: 86,
               child: IconButton(
-                icon: Icon(Icons.arrow_drop_down,
+                icon: const Icon(Icons.arrow_drop_down,
                     size: 36, color: Colors.black87),
                 onPressed: () => _addCommand('DOWN'),
               ),
             ),
-            // Left
+            // Esquerda
             Positioned(
               left: 18,
               top: 86,
               bottom: 86,
               child: IconButton(
-                icon: Icon(Icons.arrow_left, size: 36, color: Colors.black87),
+                icon: const Icon(Icons.arrow_left,
+                    size: 36, color: Colors.black87),
                 onPressed: () => _addCommand('LEFT'),
               ),
             ),
-            // Right
+            // Direita
             Positioned(
               right: 18,
               top: 86,
               bottom: 86,
               child: IconButton(
-                icon: Icon(Icons.arrow_right, size: 36, color: Colors.black87),
+                icon: const Icon(Icons.arrow_right,
+                    size: 36, color: Colors.black87),
                 onPressed: () => _addCommand('RIGHT'),
               ),
             ),
-            // Center (clear)
+            // Centro (Apagar)
             Positioned(
               left: 86,
               top: 86,
@@ -106,7 +125,7 @@ class _DigitalPageState extends State<DigitalPage> {
                   height: 48,
                   decoration: BoxDecoration(
                       color: Colors.grey[200], shape: BoxShape.circle),
-                  child: Icon(Icons.close, color: Colors.black54),
+                  child: const Icon(Icons.close, color: Colors.black54),
                 ),
               ),
             ),
@@ -121,7 +140,7 @@ class _DigitalPageState extends State<DigitalPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Digital'),
+        title: const Text('Digital'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -137,20 +156,20 @@ class _DigitalPageState extends State<DigitalPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Left DPad
+            // D-Pad na Esquerda
             _buildDPad(),
-            SizedBox(width: 28),
+            const SizedBox(width: 28),
 
-            // Middle area: sequence preview and controls
+            // Área central: preview da sequência e controles
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Sequence preview box
+                  // Caixa de visualização da sequência
                   Container(
                     height: 120,
-                    padding: EdgeInsets.all(12),
-                    margin: EdgeInsets.only(bottom: 18),
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 18),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
@@ -161,14 +180,14 @@ class _DigitalPageState extends State<DigitalPage> {
                       child: Row(
                         children: _sequence.isEmpty
                             ? [
-                                Text('Sem comandos',
+                                const Text('Sem comandos',
                                     style: TextStyle(color: Colors.black54))
                               ]
                             : _sequence
                                 .map((s) => Container(
-                                      margin:
-                                          EdgeInsets.symmetric(horizontal: 8),
-                                      padding: EdgeInsets.all(12),
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                           color: Colors.grey[200],
                                           borderRadius:
@@ -180,28 +199,29 @@ class _DigitalPageState extends State<DigitalPage> {
                     ),
                   ),
 
-                  // Play / Pause buttons
+                  // Botões Play / Pause
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       ElevatedButton(
                         onPressed: _playing ? null : _playSequence,
                         style: ElevatedButton.styleFrom(
-                            shape: CircleBorder(),
-                            padding: EdgeInsets.all(18),
+                            shape: const CircleBorder(),
+                            padding: const EdgeInsets.all(18),
                             backgroundColor: Colors.white),
-                        child: Icon(Icons.play_arrow, color: Colors.black87),
+                        child:
+                            const Icon(Icons.play_arrow, color: Colors.black87),
                       ),
-                      SizedBox(width: 16),
+                      const SizedBox(width: 16),
                       ElevatedButton(
                         onPressed: _playing
                             ? () => setState(() => _playing = false)
                             : null,
                         style: ElevatedButton.styleFrom(
-                            shape: CircleBorder(),
-                            padding: EdgeInsets.all(18),
+                            shape: const CircleBorder(),
+                            padding: const EdgeInsets.all(18),
                             backgroundColor: Colors.white),
-                        child: Icon(Icons.pause, color: Colors.black87),
+                        child: const Icon(Icons.pause, color: Colors.black87),
                       ),
                     ],
                   ),
@@ -209,11 +229,11 @@ class _DigitalPageState extends State<DigitalPage> {
               ),
             ),
 
-            // Right: placeholder/logo bottom-right
-            SizedBox(width: 24),
+            // Direita: Logo NERO
+            const SizedBox(width: 24),
             Column(
               children: [
-                Spacer(),
+                const Spacer(),
                 Image.asset('assets/images/NERoLogo.png', width: 80),
               ],
             )
