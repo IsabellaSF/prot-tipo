@@ -1,0 +1,7 @@
+build/
+.flutter-plugins
+.packages
+.pub/
+.idea/
+.vscode/
+*.iml
