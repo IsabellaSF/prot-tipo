@@ -13,10 +13,13 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
   @override
   void initState() {
     super.initState();
-    // Inicia o scan automaticamente assim que a tela abre
+    // Tenta iniciar o scan, mas não bloqueia se falhar (ex: sem permissão/bluetooth desligado)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Usa o 'read' para chamar a função sem ficar escutando mudanças aqui
-      context.read<BluetoothProvider>().startScan();
+      try {
+        context.read<BluetoothProvider>().startScan();
+      } catch (e) {
+        print("Scan não iniciado (Modo Offline/Sem Permissão): $e");
+      }
     });
   }
 
@@ -39,7 +42,6 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
       final ok = await bt.connect(deviceId);
 
       if (ok) {
-        // Se conectou com sucesso, vai para o menu
         Navigator.of(context).pushReplacementNamed('/menu');
       } else {
         ScaffoldMessenger.of(context)
@@ -53,7 +55,6 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Usa Consumer para reconstruir a tela quando a lista de dispositivos mudar
     return Consumer<BluetoothProvider>(
       builder: (context, bt, child) {
         return Scaffold(
@@ -68,8 +69,13 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                   child: CircleAvatar(
                     backgroundColor: Colors.transparent,
                     radius: 22,
-                    child: Image.asset('assets/images/TagBotIcon.png',
-                        width: 36, height: 36),
+                    child: Image.asset(
+                      'assets/images/TagBotIcon.png',
+                      width: 36,
+                      height: 36,
+                      errorBuilder: (c, o, s) =>
+                          const Icon(Icons.android, color: Colors.white),
+                    ),
                   ),
                 ),
 
@@ -113,7 +119,9 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                                     icon: const Icon(Icons.refresh),
                                     tooltip: 'Reiniciar Scan',
                                     onPressed: () {
-                                      bt.startScan();
+                                      try {
+                                        bt.startScan();
+                                      } catch (_) {}
                                     },
                                   ),
                                 ),
@@ -121,7 +129,7 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                             ),
                           ),
 
-                          // Lista de Dispositivos (vinda do Provider)
+                          // Lista de Dispositivos
                           Container(
                             color: Colors.grey.shade100,
                             constraints: const BoxConstraints(maxHeight: 260),
@@ -129,7 +137,10 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                                 ? const Center(
                                     child: Padding(
                                       padding: EdgeInsets.all(20.0),
-                                      child: Text("Procurando dispositivos..."),
+                                      child: Text(
+                                        "Nenhum dispositivo encontrado.\n(Verifique GPS e Bluetooth)",
+                                        textAlign: TextAlign.center,
+                                      ),
                                     ),
                                   )
                                 : ListView.separated(
@@ -139,7 +150,6 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                                         const Divider(height: 1),
                                     itemBuilder: (context, index) {
                                       final dev = bt.devices[index];
-                                      // Verifica se é o dispositivo conectado atualmente
                                       final isConnected = bt.connected &&
                                           bt.currentDeviceId == dev.id;
 
@@ -174,15 +184,28 @@ class _BluetoothConnectPageState extends State<BluetoothConnectPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 12),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
+                                // Feedback visual de conexão
+                                Text(
+                                  bt.connected ? "CONECTADO" : "DESCONECTADO",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: bt.connected
+                                          ? Colors.green
+                                          : Colors.red,
+                                      fontSize: 12),
+                                ),
+
+                                // BOTÃO MODIFICADO: Sempre Habilitado
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.black87),
-                                  onPressed: bt.connected
-                                      ? () => Navigator.of(context)
-                                          .pushReplacementNamed('/menu')
-                                      : null,
+                                  // Agora chama a navegação direto, sem verificar conexão
+                                  onPressed: () {
+                                    Navigator.of(context)
+                                        .pushReplacementNamed('/menu');
+                                  },
                                   child: const Text('Ir para o Menu'),
                                 )
                               ],

@@ -10,32 +10,26 @@ class JoystickPage extends StatefulWidget {
 }
 
 class _JoystickPageState extends State<JoystickPage> {
-  double _knobX = 0.0; // Posição X (-1.0 a 1.0)
-  double _knobY = 0.0; // Posição Y (-1.0 a 1.0)
+  double _knobX = 0.0;
+  double _knobY = 0.0;
 
-  // Timers para controle
   Timer? _rotateTimer;
-  Timer? _joystickThrottle; // Evita enviar comandos rápido demais
+  Timer? _joystickThrottle;
 
   @override
   void dispose() {
-    // ESSENCIAL: Cancela todos os timers ao sair da tela para evitar erros
     _rotateTimer?.cancel();
     _joystickThrottle?.cancel();
     super.dispose();
   }
 
   void _sendMove() {
-    // THROTTLING: Se já enviamos um comando há menos de 50ms, ignoramos este.
-    // Isso evita "inundar" o bluetooth com centenas de comandos por segundo.
     if (_joystickThrottle != null && _joystickThrottle!.isActive) return;
 
     _joystickThrottle = Timer(const Duration(milliseconds: 50), () async {
-      // Verifica se a tela ainda existe antes de tentar enviar
       if (!mounted) return;
 
       final bt = context.read<BluetoothProvider>();
-      // Se não estiver conectado, não faz nada
       if (!bt.connected) return;
 
       final int x = (_knobX * 255).round();
@@ -43,19 +37,13 @@ class _JoystickPageState extends State<JoystickPage> {
 
       try {
         await bt.sendRaw('<0/1/$x/$y>');
-      } catch (_) {
-        // Ignora erros de envio silenciosamente no joystick para não travar a UI
-      }
+      } catch (_) {}
     });
   }
 
   void _startRotate(int dir) {
     if (_rotateTimer != null) return;
-
-    // Envia o primeiro comando imediatamente
     _sendRotateCommand(dir);
-
-    // Repete o comando a cada 200ms enquanto segura o botão
     _rotateTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
       _sendRotateCommand(dir);
     });
@@ -63,10 +51,8 @@ class _JoystickPageState extends State<JoystickPage> {
 
   Future<void> _sendRotateCommand(int dir) async {
     if (!mounted) return;
-
     final bt = context.read<BluetoothProvider>();
     if (!bt.connected) return;
-
     try {
       await bt.sendRaw('<1/2/$dir/0>');
     } catch (_) {}
@@ -79,6 +65,13 @@ class _JoystickPageState extends State<JoystickPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Escuta mudanças de conexão para atualizar a cor
+    final isConnected =
+        context.select<BluetoothProvider, bool>((p) => p.connected);
+
+    // Cor dinâmica: Vermelho se conectado, Cinza se desconectado
+    final Color activeColor = isConnected ? AppColors.primaryRed : Colors.grey;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -87,6 +80,16 @@ class _JoystickPageState extends State<JoystickPage> {
         foregroundColor: Colors.black87,
         elevation: 0,
         actions: [
+          // Indicador de conexão na AppBar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Icon(
+              isConnected
+                  ? Icons.bluetooth_connected
+                  : Icons.bluetooth_disabled,
+              color: activeColor,
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: Image.asset('assets/images/TagBotIcon.png', width: 36),
@@ -97,19 +100,19 @@ class _JoystickPageState extends State<JoystickPage> {
         padding: const EdgeInsets.all(20.0),
         child: Stack(
           children: [
-            // Área do Joystick (Esquerda)
+            // Área do Joystick
             Align(
               alignment: Alignment.centerLeft,
-              child: _buildJoystick(),
+              child: _buildJoystick(activeColor, isConnected),
             ),
 
-            // Botões de Rotação (Direita)
+            // Botões de Rotação
             Align(
               alignment: Alignment.centerRight,
-              child: _buildRotateButtons(),
+              child: _buildRotateButtons(activeColor, isConnected),
             ),
 
-            // Logo Nero (Canto Inferior Direito)
+            // Logo Nero
             Positioned(
               right: 24,
               bottom: 24,
@@ -121,56 +124,54 @@ class _JoystickPageState extends State<JoystickPage> {
     );
   }
 
-  // Widget separado para o Joystick (Clean Code)
-  Widget _buildJoystick() {
+  Widget _buildJoystick(Color color, bool isConnected) {
     return GestureDetector(
       onPanUpdate: (details) {
-        // Mapeamento simples: movimento em pixels dividido pela sensibilidade (100)
+        // Só permite mover se estiver conectado (Opcional, se quiser travar a UI)
+        // if (!isConnected) return;
+
         final dx = details.delta.dx;
         final dy = details.delta.dy;
 
         setState(() {
-          // Clamp garante que não passe de -1.0 ou 1.0
           _knobX = (_knobX + dx / 100).clamp(-1.0, 1.0);
           _knobY = (_knobY + dy / 100).clamp(-1.0, 1.0);
         });
         _sendMove();
       },
       onPanEnd: (_) {
-        // Ao soltar, volta para o centro (0,0)
         setState(() {
           _knobX = 0.0;
           _knobY = 0.0;
         });
-        _sendMove(); // Envia o comando de parada imediatamente
+        _sendMove();
       },
       child: Container(
         width: 240,
         height: 240,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.primaryRed.withOpacity(0.15),
-          border: Border.all(color: Colors.black54, width: 2),
+          color: color.withOpacity(0.15),
+          border: Border.all(
+              color: isConnected ? Colors.black54 : Colors.grey.shade300,
+              width: 2),
         ),
         child: Stack(
           children: [
-            // O Knob (Botão Vermelho)
             Positioned(
-              // Centro é 120. Knob é 48 (raio 24).
-              // Posição = Centro + (ValorNormalizado * RaioMaximo) - RaioKnob
               left: 120 + _knobX * 70 - 24,
               top: 120 + _knobY * 70 - 24,
               child: Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primaryRed,
+                  color: color, // Cor muda conforme conexão
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black26,
                       blurRadius: 8,
-                      offset: Offset(4, 6),
+                      offset: const Offset(4, 6),
                     ),
                   ],
                 ),
@@ -182,19 +183,18 @@ class _JoystickPageState extends State<JoystickPage> {
     );
   }
 
-  // Widget separado para os botões de rotação
-  Widget _buildRotateButtons() {
+  Widget _buildRotateButtons(Color color, bool isConnected) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _rotateButton(Icons.rotate_left, 4),
+        _rotateButton(Icons.rotate_left, 4, color),
         const SizedBox(height: 16),
-        _rotateButton(Icons.rotate_right, 3),
+        _rotateButton(Icons.rotate_right, 3, color),
       ],
     );
   }
 
-  Widget _rotateButton(IconData icon, int dir) {
+  Widget _rotateButton(IconData icon, int dir, Color color) {
     return GestureDetector(
       onTapDown: (_) => _startRotate(dir),
       onTapUp: (_) => _stopRotate(),
@@ -205,13 +205,13 @@ class _JoystickPageState extends State<JoystickPage> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: AppColors.primaryRed,
+            color: color,
             width: 2,
           ),
         ),
         child: Icon(
           icon,
-          color: AppColors.primaryRed,
+          color: color,
         ),
       ),
     );

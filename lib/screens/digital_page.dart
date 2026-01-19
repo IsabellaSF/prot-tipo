@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart'; // Import necessário para a fonte do menu
 import '../providers/bluetooth_provider.dart';
 import '../theme.dart';
 
@@ -11,6 +12,25 @@ class DigitalPage extends StatefulWidget {
 class _DigitalPageState extends State<DigitalPage> {
   List<String> _sequence = [];
   bool _playing = false;
+
+  // --- LISTA DE NAVEGAÇÃO (Copie isto para outras páginas) ---
+  final List<Map<String, dynamic>> _menuItems = [
+    {
+      'label': 'Menu Principal',
+      'route': '/menu',
+      'icon': Icons.grid_view
+    }, // Adicionei volta para o menu
+    {'label': 'Digital', 'route': '/digital', 'icon': Icons.touch_app},
+    {'label': 'Geometria', 'route': '/geometry', 'icon': Icons.change_history},
+    {'label': 'Joystick', 'route': '/joystick', 'icon': Icons.gamepad},
+    {'label': 'Temporizador', 'route': '/timer', 'icon': Icons.timer},
+    {
+      'label': 'Giroscópio',
+      'route': '/gyroscope',
+      'icon': Icons.screen_rotation
+    },
+    {'label': 'Ajuste PWM', 'route': '/pwm', 'icon': Icons.tune},
+  ];
 
   void _addCommand(String cmd) {
     setState(() {
@@ -25,7 +45,6 @@ class _DigitalPageState extends State<DigitalPage> {
   }
 
   Future<void> _playSequence() async {
-    // Usa context.read para buscar o provider sem ficar "ouvindo" mudanças
     final bt = context.read<BluetoothProvider>();
 
     if (!bt.connected) {
@@ -37,12 +56,7 @@ class _DigitalPageState extends State<DigitalPage> {
     setState(() => _playing = true);
 
     try {
-      // --- CORREÇÃO PRINCIPAL ---
-      // Como o provider novo não tem 'sendSequence', nós criamos a string do comando aqui.
-      // Exemplo de resultado: "<SEQ:UP,DOWN,LEFT>"
       final String payload = '<SEQ:${_sequence.join(',')}>';
-
-      // Enviamos usando o comando genérico sendRaw
       await bt.sendRaw(payload);
 
       if (mounted) {
@@ -61,6 +75,58 @@ class _DigitalPageState extends State<DigitalPage> {
     }
   }
 
+  // --- WIDGET DO DRAWER (Copie este método se quiser o código mais limpo) ---
+  Widget _buildDrawer(BuildContext context) {
+    return Drawer(
+      child: Container(
+        color: Colors.grey[900], // Fundo escuro igual ao do menu
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DrawerHeader(
+              decoration: BoxDecoration(color: AppColors.primaryRed),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Image.asset('assets/images/TagBotIcon.png', width: 60),
+                  const SizedBox(height: 10),
+                  Text('Navegação',
+                      style: GoogleFonts.orbitron(
+                          color: Colors.white, fontSize: 20)),
+                ],
+              ),
+            ),
+            ..._menuItems.map((item) => ListTile(
+                  leading: Icon(item['icon'], color: Colors.white70),
+                  title: Text(item['label'],
+                      style: const TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.pop(context); // Fecha o menu lateral
+                    // Se for a mesma página, não faz nada
+                    if (ModalRoute.of(context)?.settings.name == item['route'])
+                      return;
+
+                    // Navega para a nova rota
+                    Navigator.pushReplacementNamed(context, item['route']);
+                  },
+                )),
+            const Divider(color: Colors.grey),
+            ListTile(
+              leading: const Icon(Icons.bluetooth, color: Colors.white70),
+              title: const Text('Bluetooth',
+                  style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, '/bluetooth');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDPad() {
     return Container(
       width: 220,
@@ -70,7 +136,6 @@ class _DigitalPageState extends State<DigitalPage> {
       child: Center(
         child: Stack(
           children: [
-            // Cima
             Positioned(
               top: 18,
               left: 86,
@@ -81,7 +146,6 @@ class _DigitalPageState extends State<DigitalPage> {
                 onPressed: () => _addCommand('UP'),
               ),
             ),
-            // Baixo
             Positioned(
               bottom: 18,
               left: 86,
@@ -92,7 +156,6 @@ class _DigitalPageState extends State<DigitalPage> {
                 onPressed: () => _addCommand('DOWN'),
               ),
             ),
-            // Esquerda
             Positioned(
               left: 18,
               top: 86,
@@ -103,7 +166,6 @@ class _DigitalPageState extends State<DigitalPage> {
                 onPressed: () => _addCommand('LEFT'),
               ),
             ),
-            // Direita
             Positioned(
               right: 18,
               top: 86,
@@ -114,7 +176,6 @@ class _DigitalPageState extends State<DigitalPage> {
                 onPressed: () => _addCommand('RIGHT'),
               ),
             ),
-            // Centro (Apagar)
             Positioned(
               left: 86,
               top: 86,
@@ -139,7 +200,10 @@ class _DigitalPageState extends State<DigitalPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      // --- APP BAR PADRONIZADA ---
       appBar: AppBar(
+        // Mantive branca para combinar com o design da Digital Page,
+        // mas o ícone do menu (hamburger) aparecerá automaticamente por causa do drawer.
         title: const Text('Digital'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
@@ -151,6 +215,9 @@ class _DigitalPageState extends State<DigitalPage> {
           )
         ],
       ),
+      // --- DRAWER ADICIONADO AQUI ---
+      drawer: _buildDrawer(context),
+
       body: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Row(
@@ -160,12 +227,11 @@ class _DigitalPageState extends State<DigitalPage> {
             _buildDPad(),
             const SizedBox(width: 28),
 
-            // Área central: preview da sequência e controles
+            // Área central
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Caixa de visualização da sequência
                   Container(
                     height: 120,
                     padding: const EdgeInsets.all(12),
@@ -198,8 +264,6 @@ class _DigitalPageState extends State<DigitalPage> {
                       ),
                     ),
                   ),
-
-                  // Botões Play / Pause
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

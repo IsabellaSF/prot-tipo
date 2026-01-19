@@ -26,9 +26,10 @@ class _SplashTagbotState extends State<SplashTagbot> {
               builder: (context, constraints) {
                 final logoSize = constraints.maxHeight * 0.45;
                 return ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: logoSize, maxWidth: logoSize),
+                  constraints:
+                      BoxConstraints(maxHeight: logoSize, maxWidth: logoSize),
                   child: Image.asset(
-                    'assets/tagbot.png',
+                    'assets/images/TagBotIcon.png',
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) => Container(
                       width: logoSize,

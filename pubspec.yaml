@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.2
+  permission_handler: ^12.0.1
   provider: ^6.0.5
   flutter_reactive_ble: ^5.0.2
   google_fonts: ^6.2.1  # Versão compatível com Flutter atual
